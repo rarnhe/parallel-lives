@@ -3,15 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "tsc && node scripts/build.mjs",
     "dev": "npm run build && node scripts/movie.mjs dev",
     "export": "node scripts/movie.mjs",
     "test": "node tests/run.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.180.0",
     "esbuild": "^0.25.12",
     "playwright": "^1.56.1",
     "prettier": "^3.6.2",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "typescript": "^5.9.3"
   }
 }

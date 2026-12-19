@@ -4,6 +4,8 @@ export type Scene = {
   lane: string;
   order: number;
   title: string;
+  year?: string;
+  location?: string;
   holdMs?: number;
   transitionMs?: number;
   character?: any;

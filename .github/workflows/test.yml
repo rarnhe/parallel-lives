@@ -30,7 +30,9 @@ jobs:
         shell: bash
         run: |
           if [ ! -s test_report.md ]; then echo "FAIL setup/build $GITHUB_SHA" > test_report.md; fi
+          cat test_report.md
           cat test_report.md >> "$GITHUB_STEP_SUMMARY"
+          grep -Fxq "**PASS**" test_report.md
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -92,6 +92,20 @@ try {
   }
   assert.equal(new Set(images).size, 8);
   assert.equal(await frame(0), images[0]);
+  await page.keyboard.press("d");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await page.waitForFunction(() =>
+    document.querySelector("output").textContent.includes("1L02"),
+  );
+  assert.equal(
+    await page.evaluate(() => window.movie.beats[0].slots[0].s.id),
+    "1L01_风筝",
+  );
+  await page.keyboard.press("d");
+  await page.waitForFunction(
+    () => !document.querySelector("output").textContent,
+  );
+  pass("Debug left preview leaves timeline intact");
   pass("WebGL split / fold / swap / waiting / merge / joint / seek");
   if (process.platform === "linux") {
     await encode(

@@ -15,6 +15,27 @@ $("#files").onchange = async (e: any) => {
     const files = new Map<string, File>();
     for (const file of e.target.files)
       files.set(file.webkitRelativePath.split("/").slice(1).join("/"), file);
+    if ($("#draft").checked) {
+      for (const [path, hero] of files) {
+        if (!path.endsWith("/4.png")) continue;
+        const prefix = path.slice(0, -5);
+        if (!files.has(prefix + "4-1.png")) files.set(prefix + "4-1.png", hero);
+        const missing = ["1", "2", "3"]
+          .map((k) => prefix + k + ".png")
+          .filter((k) => !files.has(k));
+        if (!missing.length) continue;
+        const bitmap = await createImageBitmap(hero);
+        const blank = document.createElement("canvas");
+        blank.width = bitmap.width;
+        blank.height = bitmap.height;
+        bitmap.close();
+        const png = await new Promise<Blob>((resolve, reject) =>
+          blank.toBlob((b) => (b ? resolve(b) : reject(Error(path)))),
+        );
+        for (const name of missing)
+          files.set(name, new File([png], name, { type: "image/png" }));
+      }
+    }
     const repo = {
       names: [...files.keys()],
       file(path: string) {
@@ -86,6 +107,7 @@ $("#files").onchange = async (e: any) => {
       clearTimeout(timer);
       timer = window.setTimeout(() => (nav.hidden = true), 2600);
     }
+
     function command(key: string) {
       if (busy && !["a", " ", "f", "h", "m", "d"].includes(key)) return;
       const i = evaluate(beats, p.time).index,
@@ -144,6 +166,10 @@ $("#files").onchange = async (e: any) => {
           break;
         case "d":
           debug = !debug;
+          if (!debug && !busy) {
+            offsets.fill(0);
+            void seek(p.time);
+          }
           update();
       }
     }
@@ -163,7 +189,66 @@ $("#files").onchange = async (e: any) => {
     }))
       $("#" + id).onclick = () => command(key);
     slider.oninput = () => seek(+slider.value);
-    window.onkeydown = (e) => {
+    // Preview isolated changes on a copy. The export timeline remains immutable.
+    const offsets = [0, 0];
+    window.onkeydown = async (e) => {
+      if (
+        debug &&
+        (e.key === "ArrowRight" || e.key === "ArrowLeft") &&
+        (e.ctrlKey || e.shiftKey)
+      ) {
+        e.preventDefault();
+        if (e.repeat || busy) return;
+        p.stop();
+        update();
+        const right = e.key === "ArrowRight";
+        if (e.ctrlKey) {
+          const keys = beats.flatMap((b) => [
+            b.start,
+            b.exit,
+            b.exit + (b.end - b.exit) * 0.45,
+            b.end,
+          ]);
+          await seek(
+            (right
+              ? keys.find((v) => v > p.time)
+              : keys.findLast((v) => v < p.time)) ?? p.time,
+          );
+        } else {
+          const index = evaluate(beats, p.time).index,
+            beat = beats[index];
+          if (beat.slots.length !== 2) return;
+          const side = right ? 1 : 0;
+          const candidates = beats
+            .slice(index)
+            .filter((b) => b.slots.length === 2);
+          const scenes = Array.from(
+            new Map(
+              candidates.map((b) => [b.slots[side].s.id, b.slots[side]]),
+            ).values(),
+          );
+          offsets[side] = (offsets[side] + 1) % scenes.length;
+          const slots = beat.slots.map(
+            (slot, i) =>
+              Array.from(
+                new Map(
+                  candidates.map((b) => [b.slots[i].s.id, b.slots[i]]),
+                ).values(),
+              )[offsets[i]] ?? slot,
+          );
+          busy = true;
+          try {
+            await renderer.render(
+              evaluate([{ ...beat, slots }], beat.start),
+              slots.map((x) => x.s.id),
+            );
+            out.textContent = slots.map((x) => x.s.id).join(" / ");
+          } finally {
+            busy = false;
+          }
+        }
+        return;
+      }
       if (!e.repeat) {
         if (e.key === " ") e.preventDefault();
         command(e.key.toLowerCase());

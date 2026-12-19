@@ -1,3 +1,4 @@
+var started=new Date().getTime();
 var fs=new ActiveXObject("Scripting.FileSystemObject"),args=WScript.Arguments;
 if(args.length && args(0)==="--validate"){
  var dirs=new Enumerator(fs.GetFolder(args(1)).SubFolders),count=0;
@@ -18,3 +19,4 @@ html.Write(/*HTML*/);
 html.Close();
 if(args.length&&args(0)==="--test")WScript.Echo(target);
 else new ActiveXObject("Shell.Application").ShellExecute(target);
+if(args.length&&args(0)==="--profile")WScript.Echo("launcher ms: "+(new Date().getTime()-started));
