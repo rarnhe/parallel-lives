@@ -48,7 +48,13 @@ export function player(
   const length = beats.at(-1)!.end;
   const seek = async (t: number) => {
     time = Math.min(length, Math.max(0, t));
-    await renderer.render(evaluate(beats, time));
+    const frame = evaluate(beats, time);
+    const current = beats[frame.index];
+    const preload = [
+      ...current.slots,
+      ...(beats[frame.index + 1]?.slots ?? []),
+    ].map((slot) => slot.s.id);
+    await renderer.render(frame, preload);
   };
   return {
     seek,

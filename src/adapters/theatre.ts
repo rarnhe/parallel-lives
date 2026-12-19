@@ -180,8 +180,11 @@ export function theatre(
   }
   const path = (v: Frame["cards"][number]) =>
     v.scene.id + "/" + v.layer + ".png";
-  async function render(f: Frame) {
+  async function render(f: Frame, preload: string[]) {
     const names = new Set(f.cards.map(path));
+    for (const id of preload)
+      for (const k of ["0", "1", "2", "3", "4", "4-1"])
+        names.add(id + "/" + k + ".png");
     for (const name of names) {
       let item = cache.get(name);
       if (!item) {
@@ -189,6 +192,8 @@ export function theatre(
           item = texture(
             await createImageBitmap(repo.file(name), {
               imageOrientation: "flipY",
+              resizeHeight: width / 2,
+              resizeQuality: "high",
             }),
           );
         } catch {
@@ -199,7 +204,7 @@ export function theatre(
       cache.set(name, item);
     }
     for (const [key, item] of cache)
-      if (cache.size > 16 && !names.has(key)) {
+      if (cache.size > names.size && !names.has(key)) {
         item.dispose();
         cache.delete(key);
       }

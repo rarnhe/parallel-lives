@@ -4,7 +4,7 @@ export interface Assets {
   file(path: string): File;
 }
 export interface Renderer {
-  render(frame: Frame): Promise<void>;
+  render(frame: Frame, preload: string[]): Promise<void>;
   dispose(): void;
 }
 export interface Clock {
