@@ -1,0 +1,17 @@
+{
+  "name": "parallel-lives",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/movie.mjs dev",
+    "export": "node scripts/movie.mjs",
+    "test": "node tests/run.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "playwright": "^1.56.1",
+    "prettier": "^3.6.2",
+    "three": "^0.180.0"
+  }
+}
