@@ -1,7 +1,9 @@
 name: Paper theatre
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

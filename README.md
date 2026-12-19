@@ -43,4 +43,4 @@ npm run export -- out/master.mp4 assets 3840 60
 
 指定目标文件会覆盖同名文件。导出按固定时间取帧，H.264/yuv420p，存在背景音乐时混入 AAC。默认示例 29 轮共 213.8 秒，4K 软件渲染可能耗时较长。
 
-domain 定义同步和帧求值，application 通过 ports 接收目录、渲染器和时钟，adapters 实现 Three.js 分区舞台与剪影，hosts 组装浏览器和 WSH。scripts/movie.mjs 是独立导出驱动。CI 只对 main 和 feat/** 推送运行，避免重复执行。每个平台上传报告与关键帧，Linux 附短视频。
+domain 定义同步和帧求值，application 通过 ports 接收目录、渲染器和时钟，adapters 实现 Three.js 分区舞台与剪影，hosts 组装浏览器和 WSH。scripts/movie.mjs 是独立导出驱动。CI 只对 main 推送和目标为 main 的 PR运行，避免重复执行。每个平台上传报告与关键帧，Linux 附短视频。
