@@ -4,7 +4,6 @@ import type { Assets, Renderer } from "../ports/index.ts";
 export function theatre(
   canvas: HTMLCanvasElement,
   repo: Assets,
-  config: any,
   width = 1920,
 ): Renderer {
   const gl = new T.WebGLRenderer({
@@ -81,9 +80,8 @@ export function theatre(
   panel.scale.set(2, 2, 1);
   function status(f: Frame) {
     const c = ctx,
-      p = config.progress || {},
       ink = "#343c40",
-      gold = p.jointColor || "#ad7735";
+      gold = "#ad7735";
     c.clearRect(0, 0, 1920, 1080);
     const join = f.joint ? 1 : ease((f.merge - 0.3) / 0.2);
     function line(
@@ -136,21 +134,14 @@ export function theatre(
     c.globalAlpha = 1;
     c.fillStyle = "#fff8e9";
     c.fillRect(0, 960, 1920, 120);
-    if (p.visible !== false) {
+    {
       line(68, 1046, 1852, 1046, "#dfd5c5");
       const together = f.joint || f.merge >= 0.55;
       if (!f.joint)
         f.progress.forEach((v, i) => {
           const start = i ? 1852 : 68,
             x = start + (i ? -1 : 1) * 870 * v;
-          line(
-            start,
-            1046,
-            x,
-            1046,
-            i ? p.rightColor || "#d88974" : p.leftColor || "#537e91",
-            5,
-          );
+          line(start, 1046, x, 1046, i ? "#d88974" : "#537e91", 5);
           if (!together) silhouette(x, !!i, f.slots[i].s.chapter);
         });
       if (together) {
@@ -166,10 +157,7 @@ export function theatre(
     c.globalAlpha = f.joint ? 1 : 1 - join;
     f.slots.forEach(({ s }, i) =>
       c.fillText(
-        "0" +
-          s.chapter +
-          "   /   " +
-          [s.year, s.title, s.location].filter(Boolean).join("   ·   "),
+        "0" + s.chapter + "   /   " + s.title,
         f.joint ? 470 : 480 + i * 960,
         f.joint ? 1010 : 1006,
         700,
@@ -253,18 +241,14 @@ export function theatre(
           z = order * 4,
           ratio = (distance - z) / distance;
         const span = s.lane === "J" ? 1920 : 960;
-        const anchor =
-          s.layers?.[k]?.hingeY ??
-          (config.paper?.hinge === "canvas-bottom" ? 1 : data.bottom);
+        const anchor = data.bottom;
         const pivot = new T.Group();
         const side = s.lane === "R" ? 1 : -1;
-        const align = k === "4-1" && config.character?.autoAlign !== false;
+        const align = k === "4-1";
         const pos =
           (cross ? side * 480 : 0) +
-          span *
-            (v.shift +
-              (align ? (s.character?.anchorX ?? 0.5) - data.center : 0));
-        const y = align ? data.bottom - (s.character?.anchorY ?? 0.86) : 0;
+          span * (v.shift + (align ? 0.5 - data.center : 0));
+        const y = align ? data.bottom - 0.86 : 0;
         pivot.position.set(pos * ratio, (0.5 - anchor + y) * 960 * ratio, z);
         pivot.rotation.x = (-v.fold * Math.PI) / 2;
         function add(shadow: boolean) {
@@ -292,7 +276,7 @@ export function theatre(
           mesh.renderOrder = order * 2 + (shadow ? 0 : 1);
           pivot.add(mesh);
         }
-        if (order && config.paper?.shadow !== false) add(true);
+        if (order) add(true);
         add(false);
         stage.add(pivot);
       }

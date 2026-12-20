@@ -34,7 +34,6 @@ async function boot() {
     const renderer = theatre(
       canvas,
       repo,
-      {},
       Number(new URLSearchParams(location.search).get("width")) || 1920,
     );
     const p = player(beats, renderer, performance);

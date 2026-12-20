@@ -6,12 +6,8 @@ export type Scene = {
   lane: string;
   order: number;
   title: string;
-  year?: string;
-  location?: string;
   holdMs?: number;
   transitionMs?: number;
-  character?: any;
-  layers?: any;
 };
 export function identify(id: string): Scene | undefined {
   const m = /^(?:([123])([LR])|([LR])([123])|(4))(\d*)(.*)$/i.exec(id);

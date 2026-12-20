@@ -7,7 +7,7 @@
 | 你的目标 | 下载内容 | 需要准备 |
 |---|---|---|
 | 直接播放、录制无声预览 | ParallelLives-Windows.zip | Edge 或 Chrome，更新素材时另需 Node.js 24 |
-| 修改代码、重新构建 JS、运行测试 | 源码 ZIP 或 Git 仓库 | Node.js 24、npm、Playwright Chromium |
+| 修改代码、重新构建 HTML、运行测试 | 源码 ZIP 或 Git 仓库 | Node.js 24、npm、Playwright Chromium |
 | 导出带音乐的正式 MP4 | 同上 | 另加 FFmpeg 和 ffprobe |
 
 下文使用 Windows **命令提示符（CMD）**。按 Win + R，输入 cmd 并回车。路径含空格时保留双引号。
@@ -131,12 +131,10 @@ ffmpeg -encoders | findstr libx264
 cd /d "D:\Wedding\parallel-lives"
 npm run export -- dist/wedding.mp4 dist/assets 1920 30
 npm run export -- dist/master.mp4 dist/assets 3840 60
-
 ~~~
 
 指定目标文件会覆盖同名文件。导出按固定时间取帧，H.264/yuv420p，存在背景音乐时混入 AAC。默认示例 29 轮共 213.8 秒，4K 软件渲染可能耗时较长。
 导出也会同步 dist 下的 JSON 和 HTML。若传入其他目录，会按该目录重新生成当前项目，建议为不同项目分别保存 dist。检查成片规格可运行以下命令。
-若使用第一条自定义素材命令，可检查成片规格。
 
 ~~~bat
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration "dist\wedding.mp4"
@@ -149,7 +147,6 @@ ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,durat
 | npm 不是内部或外部命令 | 在 CMD 中检查 where npm，确认 PATH 指向含 npm.cmd 的目录。PowerShell 遇到脚本策略提示时可直接使用 npm.cmd 和 npx.cmd |
 | npm ci 找不到 package.json | 使用 cd /d 进入源码根目录，先执行 dir package*.json |
 | HTML 内容没更新 | 在同一目录运行启动.cmd，检查 node -v 及报错 |
-
 | 浏览器找不到 Chromium | 在当前账户和项目目录重新执行 npx playwright install chromium |
 | 打开后提示缺少 PNG | 检查 dist/assets，核对 4-1.png 等文件名 |
 | 画面空白或 WebGL2 初始化失败 | 检查浏览器图形加速和显卡驱动，现场备好本地 MP4 |
@@ -160,4 +157,3 @@ ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,durat
 domain 定义同步和帧求值，application 校验素材，adapters 实现 Three.js 分区舞台，hosts 组装 HTML 和浏览器程序。scripts/sync.mjs 生成离线快照，scripts/movie.mjs 负责导出。
 
 D 进入调试后，Shift + 左右键独立预览对应轨道，Ctrl + 左右键跳转关键点。再次 D 恢复正式时间轴。
-

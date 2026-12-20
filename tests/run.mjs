@@ -92,6 +92,20 @@ try {
         ),
         notes,
       );
+      assert(
+        await demo.page.evaluate(async () => {
+          const canvas = document.querySelector("canvas");
+          const frame = () => canvas.toDataURL();
+          const original = frame();
+          const rows = window.movie.beats[0].slots[0].s.captions;
+          rows[0].y = 0.75;
+          await window.movie.seek(0);
+          const moved = frame();
+          rows.length = 0;
+          await window.movie.seek(0);
+          return original !== moved && moved !== frame();
+        }),
+      );
     } finally {
       await demo.browser.close();
     }
