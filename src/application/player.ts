@@ -1,18 +1,14 @@
 import { timeline, identify, evaluate } from "../domain/story.ts";
 import type { Assets, Renderer, Clock } from "../ports/index.ts";
-export async function catalog(repo: Assets) {
-  async function json(path: string) {
-    return repo.names.includes(path)
-      ? JSON.parse(await repo.file(path).text())
-      : {};
-  }
-  const config = await json("story.json"),
-    scenes = [];
+export async function catalog(
+  repo: Assets,
+  captions: Record<string, import("../domain/story.ts").Caption[]>,
+) {
+  const scenes = [];
   for (const id of new Set(repo.names.map((n) => n.split("/")[0]))) {
     const s = identify(id);
     if (!s || !repo.names.some((n) => n.startsWith(id + "/"))) continue;
-    const meta = await json(id + "/scene.json");
-    scenes.push({ ...meta, ...s, title: meta.title || s.title });
+    scenes.push({ ...s, captions: captions[id] || [] });
     let size = "";
     for (const k of ["0", "1", "2", "3", "4", "4-1"]) {
       const path = id + "/" + k + ".png",
@@ -35,7 +31,7 @@ export async function catalog(repo: Assets) {
       size = String(w);
     }
   }
-  return { config, beats: timeline(scenes, config.playback) };
+  return { beats: timeline(scenes) };
 }
 export function player(
   beats: ReturnType<typeof timeline>,

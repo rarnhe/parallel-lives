@@ -6,7 +6,8 @@
     "build": "tsc && node scripts/build.mjs",
     "dev": "npm run build && node scripts/movie.mjs dev",
     "export": "node scripts/movie.mjs",
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "start": "node dist/sync.cjs"
   },
   "devDependencies": {
     "@types/three": "^0.180.0",

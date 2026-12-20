@@ -1,34 +1,46 @@
 import { build } from "esbuild";
 import {
-  readFileSync as read,
+  readFileSync,
+  writeFileSync,
   mkdirSync,
-  writeFileSync as write,
+  cpSync,
+  existsSync,
 } from "node:fs";
-const { outputFiles } = await build({
+import { sync } from "./sync.mjs";
+const app = await build({
   entryPoints: ["src/hosts/browser.ts"],
   bundle: true,
   write: false,
   format: "iife",
   minify: true,
 });
-const html = read("resources/index.html", "utf8").replace("/*APP*/", () =>
-  outputFiles[0].text.replace(/<\/script/gi, "<\\/script"),
+const template = readFileSync("src/hosts/index.html", "utf8").replace(
+  "/*APP*/",
+  () => app.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"),
 );
-mkdirSync("out", { recursive: true });
 mkdirSync("dist", { recursive: true });
-write("out/index.html", html);
-const literals = html
-  .match(/[\s\S]{1,4096}/g)
-  .map((x) =>
-    JSON.stringify(x).replace(
-      /[^ -~]/g,
-      (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
-    ),
-  );
-write(
-  "dist/ParallelLives_cscript.js",
-  read("src/hosts/wsh.js", "utf8").replace(
-    "/*HTML*/",
-    () => "[" + literals.join(",\n") + '].join("")',
-  ),
+if (!existsSync("dist/assets"))
+  cpSync("assets", "dist/assets", { recursive: true });
+await build({
+  stdin: {
+    contents: `import {sync} from './scripts/sync.mjs'
+sync(__dirname,${JSON.stringify(template)},process.argv[2]).catch(e=>{console.error(e);process.exitCode=1})`,
+    resolveDir: process.cwd(),
+  },
+  platform: "node",
+  format: "cjs",
+  bundle: true,
+  outfile: "dist/sync.cjs",
+});
+writeFileSync(
+  "dist/启动.cmd",
+  [
+    "@echo off",
+    'cd /d "%~dp0"',
+    "node sync.cjs",
+    "if errorlevel 1 (pause & exit /b 1)",
+    'start "" "parallel-lives.html"',
+    "",
+  ].join("\r\n"),
 );
+await sync("dist", template);

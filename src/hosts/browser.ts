@@ -1,6 +1,6 @@
-import { catalog, player } from "../application/player.ts";
+import { player } from "../application/player.ts";
 import { theatre } from "../adapters/theatre.ts";
-import { evaluate } from "../domain/story.ts";
+import { evaluate, identify, timeline } from "../domain/story.ts";
 const $ = (s: string) => document.querySelector(s) as any;
 const canvas = $("canvas"),
   nav = $("nav"),
@@ -10,55 +10,41 @@ function error(e: any) {
   out.textContent = String(e);
 }
 window.onunhandledrejection = (e) => error(e.reason);
-$("#files").onchange = async (e: any) => {
+async function boot() {
   try {
-    const files = new Map<string, File>();
-    for (const file of e.target.files)
-      files.set(file.webkitRelativePath.split("/").slice(1).join("/"), file);
-    if ($("#draft").checked) {
-      for (const [path, hero] of files) {
-        if (!path.endsWith("/4.png")) continue;
-        const prefix = path.slice(0, -5);
-        if (!files.has(prefix + "4-1.png")) files.set(prefix + "4-1.png", hero);
-        const missing = ["1", "2", "3"]
-          .map((k) => prefix + k + ".png")
-          .filter((k) => !files.has(k));
-        if (!missing.length) continue;
-        const bitmap = await createImageBitmap(hero);
-        const blank = document.createElement("canvas");
-        blank.width = bitmap.width;
-        blank.height = bitmap.height;
-        bitmap.close();
-        const png = await new Promise<Blob>((resolve, reject) =>
-          blank.toBlob((b) => (b ? resolve(b) : reject(Error(path)))),
-        );
-        for (const name of missing)
-          files.set(name, new File([png], name, { type: "image/png" }));
-      }
-    }
+    const story = JSON.parse($("#story").textContent);
+    $("#story").remove();
     const repo = {
-      names: [...files.keys()],
+      names: Object.keys(story.refs),
       file(path: string) {
-        const f = files.get(path);
-        if (!f) throw Error("缺少 " + path);
-        return f;
+        const bytes = atob(story.data[story.refs[path]]);
+        const buffer = new Uint8Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) buffer[i] = bytes.charCodeAt(i);
+        return new File([buffer], path, {
+          type: path.endsWith(".png") ? "image/png" : "audio/mpeg",
+        });
       },
     };
-    const { beats, config } = await catalog(repo);
+    const beats = timeline(
+      Object.keys(story.captions).map((id) => ({
+        ...identify(id)!,
+        captions: story.captions[id],
+      })),
+    );
     const renderer = theatre(
       canvas,
       repo,
-      config,
-      Number(new URLSearchParams(location.search).get("width")) ||
-        config.canvas?.width ||
-        1920,
+      {},
+      Number(new URLSearchParams(location.search).get("width")) || 1920,
     );
     const p = player(beats, renderer, performance);
     let busy = false,
       debug = false,
       timer = 0,
       rec: MediaRecorder | undefined;
-    const music = files.get("music.mp3"),
+    const music = repo.names.includes("music.mp3")
+        ? repo.file("music.mp3")
+        : null,
       audio = music ? new Audio(URL.createObjectURL(music)) : null;
     function update() {
       slider.value = p.time;
@@ -282,4 +268,6 @@ $("#files").onchange = async (e: any) => {
   } catch (e) {
     error(e);
   }
-};
+}
+
+void boot();

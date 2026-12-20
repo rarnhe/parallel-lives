@@ -2,13 +2,12 @@ import { chromium } from "playwright";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 export async function open(
   dev = false,
   width = 1920,
-  html = "out/index.html",
-  assets = "assets",
+  html = "dist/parallel-lives.html",
 ) {
   const browser = await chromium.launch({
     headless: !dev,
@@ -19,7 +18,7 @@ export async function open(
     const page = await browser.newPage();
     page.on("pageerror", console.error);
     await page.goto(pathToFileURL(resolve(html)).href + "?width=" + width);
-    await page.setInputFiles("#files", resolve(assets));
+
     await page.waitForFunction(
       () => window.movie || document.querySelector("output").textContent,
     );
@@ -84,8 +83,8 @@ if (process.argv[1] === resolve("scripts/movie.mjs")) {
   const [
     ,
     ,
-    file = "out/story.mp4",
-    assets = "assets",
+    file = "dist/story.mp4",
+    assets = "dist/assets",
     width = "1920",
     rate = "30",
   ] = process.argv;
@@ -93,7 +92,10 @@ if (process.argv[1] === resolve("scripts/movie.mjs")) {
     fps = +rate;
   if (![1920, 3840].includes(+width) || ![30, 60].includes(fps))
     throw Error("1920/3840 · 30/60");
-  const { browser, page } = await open(dev, +width, undefined, assets);
+  execFileSync(process.execPath, ["dist/sync.cjs", resolve(assets)], {
+    stdio: "inherit",
+  });
+  const { browser, page } = await open(dev, +width);
   try {
     if (dev) await page.waitForEvent("close", { timeout: 0 });
     else {

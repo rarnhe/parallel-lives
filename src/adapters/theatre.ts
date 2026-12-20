@@ -176,6 +176,28 @@ export function theatre(
       ),
     );
     c.globalAlpha = 1;
+    // Local coordinates stay relative to each stage, including in exported frames.
+    for (const [i, { s }] of f.slots.entries()) {
+      const w = f.joint ? 1920 : 960;
+      c.save();
+      c.translate(i * w, 0);
+      c.beginPath();
+      c.rect(0, 0, w, 960);
+      c.clip();
+      c.globalAlpha =
+        f.cards.find((v) => v.scene === s && v.layer === "0")?.opacity ?? 0;
+      c.font = 'bold 36px "Microsoft YaHei",sans-serif';
+      c.textBaseline = "middle";
+      c.lineJoin = "round";
+      c.strokeStyle = "#fff8e9";
+      c.lineWidth = 6;
+      for (const { text, x, y } of s.captions ?? []) {
+        if (!text) continue;
+        c.strokeText(text, x * w, y * 960, w - 24);
+        c.fillText(text, x * w, y * 960, w - 24);
+      }
+      c.restore();
+    }
     overlay.needsUpdate = true;
   }
   const path = (v: Frame["cards"][number]) =>

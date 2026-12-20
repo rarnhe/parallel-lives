@@ -1,5 +1,7 @@
+export type Caption = { text: string; x: number; y: number };
 export type Scene = {
   id: string;
+  captions?: Caption[];
   chapter: number;
   lane: string;
   order: number;
