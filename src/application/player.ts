@@ -7,7 +7,12 @@ export async function catalog(
   const scenes = [];
   for (const id of new Set(repo.names.map((n) => n.split("/")[0]))) {
     const s = identify(id);
-    if (!s || !repo.names.some((n) => n.startsWith(id + "/"))) continue;
+    if (
+      !s ||
+      s.chapter === 5 ||
+      !repo.names.some((n) => n.startsWith(id + "/"))
+    )
+      continue;
     scenes.push({ ...s, captions: captions[id] || [] });
     let size = "";
     for (const k of ["0", "1", "2", "3", "4", "4-1"]) {
@@ -42,15 +47,20 @@ export function player(
     until = 0,
     last = 0;
   const length = beats.at(-1)!.end;
+  let coverReady = false;
   const seek = async (t: number) => {
     time = Math.min(length, Math.max(0, t));
     const frame = evaluate(beats, time);
     const current = beats[frame.index];
-    const preload = [
-      ...current.slots,
-      ...(beats[frame.index + 1]?.slots ?? []),
-    ].map((slot) => slot.s.id);
+    const preload = [...current.slots, ...(beats[frame.index + 1]?.slots ?? [])]
+      .filter((slot) => slot.s.chapter !== 5)
+      .map((slot) => slot.s.id);
+    if (frame.desk && !coverReady) {
+      await renderer.render(evaluate(beats, current.start - 1), []);
+      coverReady = true;
+    }
     await renderer.render(frame, preload);
+    if (frame.landing) coverReady = true;
   };
   return {
     seek,

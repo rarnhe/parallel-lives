@@ -27,14 +27,18 @@ let browser;
 try {
   const dirs = readdirSync("assets").filter((x) => identify(x));
   const beats = timeline(dirs.map(identify));
-  assert.equal(dirs.length, 46);
-  assert.equal(beats.length, 29);
-  assert.equal(beats.at(-1).end, 213800);
-  assert.equal(
-    timeline(dirs.map(identify), { synchronization: "final" }).length,
-    28,
+  assert.equal(dirs.length, 47);
+  assert.equal(beats.length, 30);
+  assert.equal(beats.at(-1).start, 217800);
+  assert.equal(identify("401").lane, "J");
+  assert.equal(identify("101L").lane, "L");
+  assert.equal(identify("101R").lane, "R");
+  const sparse = timeline(
+    ["101L", "101R", "102L", "103L", "103R", "401"].map(identify),
   );
-  assert.equal(identify("L110").order, 10);
+  assert.equal(sparse[1].slots[1].s.id, "101R");
+  assert.equal(sparse[2].slots[1].s.id, "103R");
+  assert.deepEqual(readFileSync("assets/3R.png"), readFileSync("assets/4.png"));
   assert.equal(beats[5].slots[0].s.id, beats[6].slots[0].s.id);
   const left = (t) =>
     evaluate(beats, t).cards.filter((x) => x.scene.lane === "L");
@@ -47,18 +51,20 @@ try {
   );
   assert.deepEqual(evaluate(beats, beats[18].exit + 2200).progress, [1, 1]);
   assert(evaluate(beats, 213800).joint);
-  pass("46 scenes / 29 beats / hold, hinge, hero, merge, final sync");
-  const html = "dist/parallel-lives.html";
+  pass("47 scenes / 30 beats / hold, hinge, hero, merge, final sync");
+  const html = "dist/index.html";
   assert(!existsSync("dist/ParallelLives_cscript.js"));
   assert(!readFileSync(html, "utf8").includes("webkitdirectory"));
   const tmp = mkdtempSync("dist/test project ");
   try {
     copyFileSync("dist/sync.cjs", tmp + "/sync.cjs");
-    for (const id of ["1R01_花园", "1L01_风筝", "401_相遇"])
+    for (const id of ["101R_花园", "101L_风筝", "401_相遇"])
       cpSync("assets/" + id, tmp + "/assets/" + id, { recursive: true });
+    for (const file of ["1L.png", "1R.png", "4.png"])
+      copyFileSync("assets/" + file, tmp + "/assets/" + file);
     const refresh = () =>
       execFileSync(process.execPath, [tmp + "/sync.cjs"], { stdio: "pipe" });
-    const file = tmp + "/parallel-lives.json";
+    const file = tmp + "/index.json";
     refresh();
     const original = JSON.parse(readFileSync(file, "utf8"));
     assert.equal(Object.keys(original).length, 3);
@@ -68,23 +74,23 @@ try {
     ];
     writeFileSync(
       file,
-      JSON.stringify({ "1R01_花园": [], "1L01_风筝": notes }),
+      JSON.stringify({ "101R_花园": [], "101L_风筝": notes }),
     );
-    for (const id of ["1L10", "1L2"])
-      cpSync("assets/1L01_风筝", tmp + "/assets/" + id, { recursive: true });
+    for (const id of ["110L", "102L"])
+      cpSync("assets/101L_风筝", tmp + "/assets/" + id, { recursive: true });
     refresh();
     const data = readFileSync(file, "utf8");
     assert.deepEqual(Object.keys(JSON.parse(data)), [
-      "1L01_风筝",
-      "1L2",
-      "1L10",
-      "1R01_花园",
+      "101L_风筝",
+      "101R_花园",
+      "102L",
+      "110L",
       "401_相遇",
     ]);
-    assert.deepEqual(JSON.parse(data)["1L01_风筝"], notes);
+    assert.deepEqual(JSON.parse(data)["101L_风筝"], notes);
     refresh();
     assert.equal(readFileSync(file, "utf8"), data);
-    const demo = await open(false, 960, tmp + "/parallel-lives.html");
+    const demo = await open(false, 960, tmp + "/index.html");
     try {
       assert.deepEqual(
         await demo.page.evaluate(
@@ -118,6 +124,15 @@ try {
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+  assert(!readFileSync(html, "utf8").includes("data:image/png;base64"));
+  const offline = await open(false, 960, html, undefined, true);
+  try {
+    await offline.page.evaluate(() => window.movie.seek(window.movie.length));
+    assert.equal(await offline.page.textContent("output"), "");
+  } finally {
+    await offline.browser.close();
+  }
+  pass("file URL with external assets and 501");
   const session = await open(false, 960, html);
   browser = session.browser;
   const page = session.page;
@@ -130,7 +145,11 @@ try {
     beats[5].exit + 1200,
     beats[18].exit + 1900,
     beats[19].start,
-    213800,
+    202300,
+    215800,
+    219000,
+    229000,
+    239900,
   ];
   async function frame(t) {
     return page.evaluate(async (t) => {
@@ -147,16 +166,17 @@ try {
       Buffer.from(png.split(",")[1], "base64"),
     );
   }
-  assert.equal(new Set(images).size, 8);
+  assert.equal(new Set(images).size, times.length);
+  assert.equal(await frame(219000), images[9]);
   assert.equal(await frame(0), images[0]);
   await page.keyboard.press("d");
   await page.keyboard.press("Shift+ArrowLeft");
   await page.waitForFunction(() =>
-    document.querySelector("output").textContent.includes("1L02"),
+    document.querySelector("output").textContent.includes("102L"),
   );
   assert.equal(
     await page.evaluate(() => window.movie.beats[0].slots[0].s.id),
-    "1L01_风筝",
+    "101L_风筝",
   );
   await page.keyboard.press("d");
   await page.waitForFunction(

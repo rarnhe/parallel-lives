@@ -14,37 +14,27 @@ async function boot() {
   try {
     const story = JSON.parse($("#story").textContent);
     $("#story").remove();
-    const repo = {
-      names: Object.keys(story.refs),
-      file(path: string) {
-        const bytes = atob(story.data[story.refs[path]]);
-        const buffer = new Uint8Array(bytes.length);
-        for (let i = 0; i < bytes.length; i++) buffer[i] = bytes.charCodeAt(i);
-        return new File([buffer], path, {
-          type: path.endsWith(".png") ? "image/png" : "audio/mpeg",
-        });
-      },
-    };
+    const width =
+      Number(new URLSearchParams(location.search).get("width")) || 1920;
     const beats = timeline(
-      Object.keys(story.captions).map((id) => ({
-        ...identify(id)!,
-        captions: story.captions[id],
-      })),
+      Object.keys(story.captions).map((id) => {
+        const s = identify(id)!,
+          captions = story.captions[id];
+        if (s.chapter === 5)
+          s.holdMs = Math.max(
+            2800 * story.photos.length,
+            5000 + captions.map((r: any) => r.text).join("").length * 220,
+          );
+        return { ...s, captions };
+      }),
     );
-    const renderer = theatre(
-      canvas,
-      repo,
-      Number(new URLSearchParams(location.search).get("width")) || 1920,
-    );
+    const renderer = theatre(canvas, story.photos, width);
     const p = player(beats, renderer, performance);
     let busy = false,
       debug = false,
       timer = 0,
       rec: MediaRecorder | undefined;
-    const music = repo.names.includes("music.mp3")
-        ? repo.file("music.mp3")
-        : null,
-      audio = music ? new Audio(URL.createObjectURL(music)) : null;
+    const audio = story.music ? new Audio("assets/music.mp3") : null;
     function update() {
       slider.value = p.time;
       out.textContent = debug
@@ -106,8 +96,15 @@ async function boot() {
             return;
           }
         case "arrowright":
+          if (!p.playing && chapter === 5) {
+            run();
+            break;
+          }
           if (!p.playing && beats[i + 1]) {
-            if (p.time < b.exit) seek(b.exit).then(() => run(b.end));
+            if (p.time < b.exit)
+              seek(b.exit).then(() =>
+                run(beats[i + 1]?.slots[0].s.chapter === 5 ? p.length : b.end),
+              );
             else run(b.end);
           }
           break;
@@ -242,6 +239,7 @@ async function boot() {
     window.onmousemove = show;
     show();
     loop();
+    if (location.protocol === "file:") $("#record").hidden = true;
     $("#record").onclick = async () => {
       if (rec?.state === "recording") {
         rec.stop();

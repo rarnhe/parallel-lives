@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { resolve } from "node:path";
+import { resolve, dirname, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
@@ -7,7 +7,9 @@ import { once } from "node:events";
 export async function open(
   dev = false,
   width = 1920,
-  html = "dist/parallel-lives.html",
+  html = "dist/index.html",
+  assets = resolve(dirname(html), "assets"),
+  local = false,
 ) {
   const browser = await chromium.launch({
     headless: !dev,
@@ -17,7 +19,27 @@ export async function open(
   try {
     const page = await browser.newPage();
     page.on("pageerror", console.error);
-    await page.goto(pathToFileURL(resolve(html)).href + "?width=" + width);
+    page.on("requestfailed", (r) => console.error(r.url(), r.failure()));
+    // Intercept only the production page and project assets. No listening socket.
+    if (!local)
+      await page.route("**/*", async (route) => {
+        const u = new URL(route.request().url());
+        if (u.origin !== "http://localhost") return route.abort();
+        if (u.pathname === "/index.html")
+          return route.fulfill({ path: resolve(html) });
+        if (!u.pathname.startsWith("/assets/")) return route.abort();
+        const path = resolve(assets, decodeURIComponent(u.pathname.slice(8)));
+        if (!path.startsWith(resolve(assets) + sep) || !existsSync(path))
+          return route.abort();
+        return route.fulfill({ path });
+      });
+    await page.goto(
+      (local
+        ? pathToFileURL(resolve(html)).href
+        : "http://localhost/index.html") +
+        "?width=" +
+        width,
+    );
 
     await page.waitForFunction(
       () => window.movie || document.querySelector("output").textContent,
@@ -95,7 +117,7 @@ if (process.argv[1] === resolve("scripts/movie.mjs")) {
   execFileSync(process.execPath, ["dist/sync.cjs", resolve(assets)], {
     stdio: "inherit",
   });
-  const { browser, page } = await open(dev, +width);
+  const { browser, page } = await open(dev, +width, undefined, assets);
   try {
     if (dev) await page.waitForEvent("close", { timeout: 0 });
     else {

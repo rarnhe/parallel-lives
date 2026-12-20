@@ -45,8 +45,8 @@ jobs:
         with:
           name: ParallelLives-Windows
           path: |
-            dist/parallel-lives.html
-            dist/parallel-lives.json
+            dist/index.html
+            dist/index.json
             dist/sync.cjs
             dist/启动.cmd
             dist/assets

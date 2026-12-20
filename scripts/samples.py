@@ -41,16 +41,15 @@ for group,names in groups.items():
     f=group.endswith('R')
     W=4096 if j else 2048
     for n,name in enumerate(names.split(),1):
-        path=root/f'{group}{n:02}_{name}'
+        path=root/f'{a}{n:02}{group[1:]}_{name}'
         path.mkdir()
         for layer in ['0','1','2','3','4','4-1']:
             im=Image.new('RGBA',(W,2048))
             d=ImageDraw.Draw(im)
             if layer=='0':
-                d.rounded_rectangle((18,18,W-18,2029),100,['#f0d1af','#d9e3db','#f4dfca'][n%3] if j else '#f7d7c7' if f else '#c9dfe3')
-                oval(W*.72,490,230,cream)
-                for x,y in [(370,400),(W-480,710)]:
-                    for k in range(3):oval(x+111*k,y,144,cream,58+k%2*60)
+                oval(180,590,160,cream,42)
+                oval(178,553,75,cream,56)
+                oval(300,571,85,cream,43)
             elif layer=='1':
                 for x in range(0,W,260):
                     y=int(1000+230*sin(x+n))

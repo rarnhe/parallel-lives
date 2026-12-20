@@ -10,15 +10,17 @@ export type Scene = {
   transitionMs?: number;
 };
 export function identify(id: string): Scene | undefined {
-  const m = /^(?:([123])([LR])|([LR])([123])|(4))(\d*)(.*)$/i.exec(id);
-  if (m)
-    return {
-      id,
-      chapter: +(m[1] || m[4] || 4),
-      lane: (m[2] || m[3] || "J").toUpperCase(),
-      order: +m[6],
-      title: m[7].replace(/^[_ -]+/, "") || id,
-    };
+  const m = /^([1-5])(\d{2})(.*)$/.exec(id);
+  if (!m) return;
+  const tag = m[3][0]?.toUpperCase();
+  const lane = tag === "L" || tag === "R" ? tag : "J";
+  return {
+    id,
+    chapter: +m[1],
+    order: +m[2],
+    lane,
+    title: m[3].replace(/^[LRJ]?[_ -]*/i, "") || "",
+  };
 }
 type Slot = { s: Scene; p: number; end: number };
 export type Beat = {
@@ -81,17 +83,34 @@ export function timeline(list: Scene[], options: any = {}) {
   }
   for (const l of ["L", "R", "J"])
     if (!lane(l).length) throw Error("缺少轨道 " + l);
-  for (const c of options.synchronization === "final" ? [0] : [1, 2, 3]) {
+  for (const c of [1, 2, 3]) {
     const tracks = ["L", "R"].map((l) => lane(l, c));
-    for (let i = 0; i < Math.max(...tracks.map((t) => t.length)); i++) {
+    const orders = [...new Set(tracks.flat().map((t) => t.s.order))].sort(
+      (a, b) => a - b,
+    );
+    for (const n of orders) {
       last = tracks.map(
-        (t, k) =>
-          t[Math.min(i, t.length - 1)] ?? last[k] ?? lane(k ? "R" : "L")[0],
+        (track, k) =>
+          track.find((t) => t.s.order === n) ??
+          last[k] ??
+          lane(k ? "R" : "L")[0],
       );
       add(last);
     }
   }
-  for (const slot of lane("J")) add([slot]);
+  const joint = lane("J").filter((x) => x.s.chapter !== 5);
+  if (!joint.length) throw Error("缺少合屏场景");
+  joint.forEach((v, i) => add([{ ...v, p: i / joint.length }]));
+  const desk = lane("J").find((x) => x.s.chapter === 5);
+  if (desk) {
+    const final = beats.at(-1)!;
+    add([desk]);
+    final.end = final.exit + 4000;
+    const tail = beats.at(-1)!;
+    tail.start += 1600;
+    tail.exit += 1600;
+    tail.end = tail.exit;
+  }
   return beats;
 }
 export const ease = (v: number) => {
@@ -105,7 +124,20 @@ export function evaluate(b: Beat[], time: number) {
     ),
     a = b[index],
     next = b[index + 1];
-  const u = next ? Math.max(0, (time - a.exit) / (a.end - a.exit)) : 0;
+  const desk = a.slots[0].s.chapter === 5;
+  const landing = next?.slots[0].s.chapter === 5 && time >= a.exit;
+  const jointStart = b.find((x) => x.slots.length === 1)!.start;
+  const jointEnd =
+    b.find((x) => x.slots[0].s.chapter === 5)?.start ?? b.at(-1)!.end;
+  const jointTime = Math.max(
+    0,
+    Math.min(
+      1,
+      (time - jointStart) / Math.max(1, jointEnd - jointStart - 4000),
+    ),
+  );
+  const u =
+    next && !landing ? Math.max(0, (time - a.exit) / (a.end - a.exit)) : 0;
   const cards: {
     scene: Scene;
     layer: string;
@@ -154,6 +186,13 @@ export function evaluate(b: Beat[], time: number) {
   });
   return {
     index,
+    jointTime,
+    time,
+    desk,
+    landing,
+    deskMs: desk ? time - a.start : time - a.end,
+    nextSlots: next?.slots ?? [],
+    u,
     cards,
     progress,
     merge: a.merge ? u : 0,
