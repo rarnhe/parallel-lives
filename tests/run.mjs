@@ -29,6 +29,7 @@ try {
   const beats = timeline(dirs.map(identify));
   assert.equal(dirs.length, 47);
   assert.equal(beats.length, 30);
+  assert.equal(evaluate([beats[0]], 0).jointTime, 0);
   assert.equal(beats.at(-1).start, 217800);
   assert.equal(identify("401").lane, "J");
   assert.equal(identify("101L").lane, "L");

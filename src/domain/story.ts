@@ -126,7 +126,7 @@ export function evaluate(b: Beat[], time: number) {
     next = b[index + 1];
   const desk = a.slots[0].s.chapter === 5;
   const landing = next?.slots[0].s.chapter === 5 && time >= a.exit;
-  const jointStart = b.find((x) => x.slots.length === 1)!.start;
+  const jointStart = b.find((x) => x.slots.length === 1)?.start ?? a.end;
   const jointEnd =
     b.find((x) => x.slots[0].s.chapter === 5)?.start ?? b.at(-1)!.end;
   const jointTime = Math.max(
