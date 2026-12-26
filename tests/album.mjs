@@ -121,7 +121,10 @@ export async function stressAlbum(page, html) {
     delete c.drawImage;
     return { maxDraws, clear, changed, written, replay, last };
   }, count);
-  assert(result.clear && result.written && result.changed && result.replay);
+  assert(result.clear, "First enlarged photo must stay clear of the letter");
+  assert(result.written, "Writing must change pixels on the right");
+  assert(result.changed, "Enlargement and landing must differ");
+  assert(result.replay, "Seeking back must restore the enlarged first photo");
   assert.equal(
     result.last === end,
     true,
