@@ -133,6 +133,30 @@ try {
   try {
     await offline.page.evaluate(() => window.movie.seek(window.movie.length));
     assert.equal(await offline.page.textContent("output"), "");
+    await offline.page.reload();
+    await offline.page.waitForFunction(() => window.movie);
+    const fallback = await offline.page.evaluate(async () => {
+      let rejected = 0,
+        recovered = 0;
+      const original = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        if (this.src.includes("/501/")) {
+          rejected++;
+          return Promise.reject(new DOMException("Decode", "EncodingError"));
+        }
+        return original.call(this);
+      };
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+        if (image.src?.includes("/501/") && image.decoding === "sync")
+          recovered++;
+        return draw.call(this, image, ...args);
+      };
+      await movie.seek(movie.length);
+      return { rejected, recovered };
+    });
+    assert(fallback.rejected > 0 && fallback.rejected === fallback.recovered);
+    pass("Offline synchronous fallback after rejected photo decode");
   } finally {
     await offline.browser.close();
   }
@@ -238,6 +262,16 @@ try {
     assert.equal(frames.trim(), "150");
     pass("Photo tree stress preview / H.264 / 150 frames at 30 fps");
   }
+  await page.route("**/501/test-499.png", (route) =>
+    route.fulfill({ contentType: "image/png", body: "broken" }),
+  );
+  await page.reload();
+  await page.waitForFunction(() => window.movie);
+  await assert.rejects(
+    page.evaluate(() => movie.seek(movie.length)),
+    /501\/test-499\.png/,
+  );
+  pass("Broken photo reports the offending path");
   report += "\n**PASS**\n";
 } catch (e) {
   report += "\n**FAIL**\n\n" + e.stack;

@@ -1,18 +1,30 @@
 export const url = (path: string) =>
   "assets/" + path.split("/").map(encodeURIComponent).join("/");
-export async function loadImage(path: string) {
+async function readImage(path: string, mode: "sync" | "async") {
   const img = new Image();
-  img.decoding = "async";
+  img.decoding = mode;
   await new Promise<void>((ok, fail) => {
     img.onload = () => ok();
     img.onerror = () => fail(Error("无法读取 " + path));
     img.src = url(path);
   });
-  await img.decode();
+  if (!img.naturalWidth || !img.naturalHeight) throw Error("无效图片 " + path);
   return img;
 }
+export async function loadImage(path: string) {
+  const img = await readImage(path, "async");
+  try {
+    await img.decode();
+    return img;
+  } catch {
+    // Chromium may reject an explicit decode after a successful file: load.
+    // Retry using the native onload + synchronous canvas drawing path.
+    img.removeAttribute("src");
+    return readImage(path, "sync");
+  }
+}
 async function picture(path: string, max: number) {
-  const img = await loadImage(path);
+  const img = await readImage(path, "sync");
   const scale = Math.min(
     1,
     max / Math.max(img.naturalWidth, img.naturalHeight),
