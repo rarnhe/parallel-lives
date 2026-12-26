@@ -1,3 +1,4 @@
+import { companions } from "./companions.mjs";
 import { motion, stressAlbum } from "./album.mjs";
 import { execFileSync } from "node:child_process";
 import {
@@ -33,7 +34,7 @@ try {
   assert.equal(dirs.length, 47);
   assert.equal(beats.length, 30);
   assert.equal(evaluate([beats[0]], 0).jointTime, 0);
-  assert.equal(beats.at(-1).start, 217800);
+  assert.equal(beats.at(-1).start, 210600);
   assert.equal(identify("401").lane, "J");
   assert.equal(identify("101L").lane, "L");
   assert.equal(identify("101R").lane, "R");
@@ -50,12 +51,36 @@ try {
   assert(left(6100).some((x) => x.layer === "4-1"));
   assert(!left(6100).some((x) => x.layer === "4"));
   assert(
-    left(5450).find((v) => v.layer === "3").fold >
-      left(5450).find((v) => v.layer === "1").fold,
+    left(5450).find((v) => v.layer === "3").shift <
+      left(5450).find((v) => v.layer === "1").shift,
   );
+  const memories = beats.flatMap((b) => b.memories);
+  assert.deepEqual(
+    memories.map((s) => s.id.slice(0, 4)),
+    ["106R", "106L", "107R", "207L", "206R", "407_", "408_", "409_"],
+  );
+  for (const b of beats.slice(0, -1)) {
+    for (let t = b.exit; t < b.end; t += 40) {
+      const f = evaluate(beats, t);
+      for (const card of f.cards.filter((c) => !c.layer.startsWith("4"))) {
+        assert.equal(card.opacity, 1);
+        const outgoing = f.slots.some((x) => x.s === card.scene);
+        const sign = card.scene.lane === "R" ? -1 : 1;
+        assert(card.shift * sign * (outgoing ? -1 : 1) >= 0);
+      }
+    }
+  }
+  assert.equal(evaluate(beats, beats[13].exit + 1400).memories.length, 2);
+  assert.equal(evaluate(beats, beats[5].exit + 1400).memories.length, 1);
   assert.deepEqual(evaluate(beats, beats[18].exit + 2200).progress, [1, 1]);
-  assert(evaluate(beats, 213800).joint);
-  pass("47 scenes / 30 beats / hold, hinge, hero, merge, final sync");
+  assert(evaluate(beats, beats.at(-1).start - 1).landing);
+  pass(
+    "47 scenes / 30 beats / hold, parallax & eight keepsakes, hero, merge, final sync",
+  );
+  const graduation = beats[13];
+  const at = (v) => evaluate(beats, graduation.exit + 3200 * v);
+  assert(!at(0.5).cards.some((c) => c.layer === "4-1"));
+  assert.equal(at(0.75).cards.filter((c) => c.layer === "4-1").length, 2);
   const html = "dist/index.html";
   assert(!existsSync("dist/ParallelLives_cscript.js"));
   assert(!readFileSync(html, "utf8").includes("webkitdirectory"));
@@ -165,6 +190,7 @@ try {
   browser = session.browser;
   const page = session.page;
   mkdirSync("dist/visual", { recursive: true });
+  const desk = beats.at(-1).start;
   const times = [
     0,
     5450,
@@ -173,11 +199,13 @@ try {
     beats[5].exit + 1200,
     beats[18].exit + 1900,
     beats[19].start,
-    202300,
-    215800,
-    219000,
-    229000,
-    230900,
+    beats[13].exit + 1450,
+    desk - 2000,
+    desk + 1200,
+    desk + 5200,
+    desk + 13200,
+    beats[26].exit + 1600,
+    desk + 1600,
   ];
   async function frame(t) {
     return page.evaluate(async (t) => {
@@ -195,7 +223,10 @@ try {
     );
   }
   assert.equal(new Set(images).size, times.length);
-  assert.equal(await frame(219000), images[9]);
+  assert.equal(await frame(desk + 1200), images[9]);
+  assert.equal(await frame(times[7]), images[7]);
+  assert.equal(await frame(times[10]), images[10]);
+  pass("Graduation print and album replay across reverse seeks");
   assert.equal(await frame(0), images[0]);
   await page.keyboard.press("d");
   await page.keyboard.press("Shift+ArrowLeft");
@@ -211,7 +242,7 @@ try {
     () => !document.querySelector("output").textContent,
   );
   pass("Debug left preview leaves timeline intact");
-  pass("WebGL split / fold / swap / waiting / merge / joint / seek");
+  pass("WebGL split / parallax / swap / waiting / merge / joint / seek");
   if (process.platform === "linux") {
     await encode(
       page,
@@ -235,6 +266,10 @@ try {
     pass("FFmpeg H.264 30 frames 960px");
   }
 
+  await companions(page);
+  pass(
+    "Existing portrait as companion on layer 3 / mirrored travel and replay",
+  );
   pass(await stressAlbum(page, html));
   if (process.platform === "linux") {
     const start = await page.evaluate(() => movie.beats.at(-1).start);

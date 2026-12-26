@@ -93,7 +93,8 @@ export async function stressAlbum(page, html) {
       draw(...args);
     };
     const start = movie.beats.at(-1).start;
-    const gap = (movie.length - start - 1800) / count;
+    const total = count + movie.beats.flatMap((b) => b.memories).length;
+    const gap = (movie.length - start - 1800) / total;
     const right = document.createElement("canvas");
     right.width = canvas.width * 0.44;
     right.height = canvas.height;
@@ -108,7 +109,7 @@ export async function stressAlbum(page, html) {
     const left = canvas.toDataURL();
     await movie.seek(start + gap - 1);
     const changed = left !== canvas.toDataURL();
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < total; i++) {
       draws = 0;
       await movie.seek(start + gap * i + 92);
       maxDraws = Math.max(draws, maxDraws);

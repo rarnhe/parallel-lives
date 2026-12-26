@@ -17,19 +17,24 @@ async function boot() {
     $("#story").remove();
     const width =
       Number(new URLSearchParams(location.search).get("width")) || 1920;
-    const beats = timeline(
-      Object.keys(story.captions).map((id) => {
-        const s = identify(id)!,
-          captions = story.captions[id];
-        if (s.chapter === 5)
-          s.holdMs = albumDuration(
-            story.photos.length,
-            Array.from(captions.map((r: any) => r.text).join("")).length,
-          );
-        return { ...s, captions };
-      }),
-    );
-    const renderer = theatre(canvas, story.photos, width);
+    const scenes = Object.keys(story.captions).map((id) => ({
+      ...identify(id)!,
+      captions: story.captions[id],
+    }));
+    const memories = timeline(scenes).flatMap((b) => b.memories);
+    const photos = [
+      ...story.photos.slice(0, 2),
+      ...memories,
+      ...story.photos.slice(2),
+    ];
+    const album = scenes.find((s) => s.chapter === 5);
+    if (album)
+      album.holdMs = albumDuration(
+        photos.length,
+        Array.from(album.captions.map((r: any) => r.text).join("")).length,
+      );
+    const beats = timeline(scenes);
+    const renderer = theatre(canvas, photos, width);
     const p = player(beats, renderer, performance);
     let busy = false,
       debug = false,

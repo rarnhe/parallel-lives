@@ -1,3 +1,4 @@
+import { collect, snapshot, city as bg, type Photo } from "./keepsake.ts";
 import { desk } from "./desk.ts";
 import { progress } from "./progress.ts";
 import { Pictures, url } from "./images.ts";
@@ -6,7 +7,7 @@ import { ease, type Frame } from "../domain/story.ts";
 import type { Assets, Renderer } from "../ports/index.ts";
 export function theatre(
   canvas: HTMLCanvasElement,
-  photos: string[],
+  photos: Photo[],
   width = 1920,
 ): Renderer {
   const local = location.protocol === "file:";
@@ -83,8 +84,7 @@ export function theatre(
       c.beginPath();
       c.rect(0, 0, w, 960);
       c.clip();
-      c.globalAlpha =
-        f.cards.find((v) => v.scene === s && v.layer === "0")?.opacity ?? 0;
+      c.globalAlpha = f.nextSlots[i]?.s === s ? 1 : 1 - ease(f.u / 0.2);
       c.font = 'bold 36px "Microsoft YaHei",sans-serif';
       c.textBaseline = "middle";
       c.lineJoin = "round";
@@ -100,8 +100,20 @@ export function theatre(
   }
   const path = (v: Frame["cards"][number]) =>
     v.scene.id + "/" + v.layer + ".png";
+  const prints = new Map<string, ReturnType<typeof snapshot>>();
   let cover: HTMLCanvasElement | undefined;
   async function render(f: Frame, preload: string[]) {
+    for (const id of prints.keys())
+      if (!f.pendingMemories.some((s) => s.id === id)) prints.delete(id);
+    for (const scene of f.pendingMemories)
+      if (!prints.has(scene.id)) {
+        const photo = snapshot(
+          scene,
+          Math.min(width, scene.lane === "J" ? 1920 : 1080),
+        );
+        prints.set(scene.id, photo);
+        void photo.catch(() => {});
+      }
     if (f.desk) {
       pictures.keep(new Set());
       cache.forEach((t) => t.dispose());
@@ -113,8 +125,6 @@ export function theatre(
     for (const id of preload)
       for (const k of ["0", "1", "2", "3", "4", "4-1"])
         names.add(id + "/" + k + ".png");
-    const bg = (s: Frame["slots"][number]["s"]) =>
-      s.chapter + (s.lane === "J" ? "" : s.lane) + ".png";
     const keys = new Set(
       [...f.slots, ...f.nextSlots]
         .filter((x) => x.s.chapter !== 5)
@@ -161,33 +171,12 @@ export function theatre(
         const img = ready.get(path(v))!;
         output.save();
         output.globalAlpha = v.opacity;
-        if (!f.merge) {
+        if (!f.merge || !v.layer.startsWith("4")) {
           output.beginPath();
           output.rect(x, 0, w, 960);
           output.clip();
         }
-        const theta = (v.fold * Math.PI) / 2;
-        const strips = v.fold ? 48 : 1;
-        function point(j: number) {
-          const h = 960 * (1 - j / strips),
-            k = distance / (distance + h * Math.sin(theta));
-          return { y: 480 + (480 - h * Math.cos(theta)) * k, w: w * k };
-        }
-        for (let j = 0; j < strips; j++) {
-          const a = point(j),
-            b = point(j + 1);
-          output.drawImage(
-            img,
-            0,
-            (img.height * j) / strips,
-            img.width,
-            img.height / strips,
-            x + w * v.shift + (w - a.w) / 2,
-            a.y,
-            a.w,
-            b.y - a.y + (strips > 1 ? 0.35 : 0),
-          );
-        }
+        output.drawImage(img, x + w * v.shift, 0, w, 960);
         output.restore();
       }
     } else {
@@ -246,17 +235,14 @@ export function theatre(
             span * (v.shift + (align ? 0.5 - data.center : 0));
           const y = align ? data.bottom - 0.86 : 0;
           pivot.position.set(pos * ratio, (0.5 - anchor + y) * 960 * ratio, z);
-          pivot.rotation.x = (-v.fold * Math.PI) / 2;
+
           function add(shadow: boolean) {
             const mat = new T.MeshBasicMaterial({
               map: data.map,
               transparent: true,
               depthWrite: false,
               depthTest: false,
-              opacity:
-                v.opacity *
-                (shadow ? 0.13 : 1) *
-                (1 - ease((v.fold - 0.84) / 0.16)),
+              opacity: v.opacity * (shadow ? 0.13 : 1),
               color: shadow ? 0x392615 : 0xffffff,
               side: T.DoubleSide,
               forceSinglePass: true,
@@ -284,6 +270,8 @@ export function theatre(
       gl.setViewport(0, 0, width, canvas.height);
       output.drawImage(gl.domElement, 0, 0, 1920, 1080);
     }
+    for (const scene of f.memories)
+      collect(output, await prints.get(scene.id)!, scene, f.u);
     status(f);
     if (f.landing) {
       if (!cover) {

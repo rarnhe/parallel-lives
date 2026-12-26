@@ -29,6 +29,7 @@ export type Beat = {
   exit: number;
   end: number;
   merge: boolean;
+  memories: Scene[];
 };
 function duration(v: number) {
   if (!Number.isFinite(v) || v <= 0) throw Error("时长必须为正数");
@@ -61,16 +62,34 @@ export function timeline(list: Scene[], options: any = {}) {
     const prev = beats.at(-1);
     if (prev) {
       prev.merge = slots.length === 1 && prev.slots.length === 2;
+      const landing = slots[0].s.chapter === 5;
+      if (!prev.merge && !landing) {
+        prev.memories = prev.slots.flatMap(({ s }, i) => {
+          const dest = slots[i].s;
+          if (dest === s) return [];
+          return dest.chapter !== s.chapter ||
+            /父母|家人|全家|长辈|爷爷|奶奶|外公|外婆|合影|生日|毕业|求婚|领证|婚礼|收藏/.test(
+              s.title,
+            )
+            ? [s]
+            : [];
+        });
+      }
+      const ordinary = prev.slots.length === 1 ? 2400 : 1600;
+      const transition = prev.memories.length ? 3200 : ordinary;
       prev.end =
         prev.exit +
         duration(
-          prev.merge
-            ? (options.mergeMs ?? 4000)
-            : Math.max(
-                ...prev.slots.map(
-                  (x) => x.s.transitionMs ?? options.transitionMs ?? 2400,
+          landing
+            ? 4000
+            : prev.merge
+              ? (options.mergeMs ?? 4000)
+              : Math.max(
+                  ...prev.slots.map(
+                    ({ s }) =>
+                      s.transitionMs ?? options.transitionMs ?? transition,
+                  ),
                 ),
-              ),
         );
     }
     const start = prev?.end ?? 0,
@@ -79,7 +98,7 @@ export function timeline(list: Scene[], options: any = {}) {
         duration(
           Math.max(...slots.map((x) => x.s.holdMs ?? options.holdMs ?? 5000)),
         );
-    beats.push({ slots, start, exit, end: exit, merge: false });
+    beats.push({ slots, start, exit, end: exit, merge: false, memories: [] });
   }
   for (const l of ["L", "R", "J"])
     if (!lane(l).length) throw Error("缺少轨道 " + l);
@@ -102,15 +121,7 @@ export function timeline(list: Scene[], options: any = {}) {
   if (!joint.length) throw Error("缺少合屏场景");
   joint.forEach((v, i) => add([{ ...v, p: i / joint.length }]));
   const desk = lane("J").find((x) => x.s.chapter === 5);
-  if (desk) {
-    const final = beats.at(-1)!;
-    add([desk]);
-    final.end = final.exit + 4000;
-    const tail = beats.at(-1)!;
-    tail.start += 1600;
-    tail.exit += 1600;
-    tail.end = tail.exit;
-  }
+  if (desk) add([desk]);
   return beats;
 }
 export const ease = (v: number) => {
@@ -142,42 +153,48 @@ export function evaluate(b: Beat[], time: number) {
     scene: Scene;
     layer: string;
     opacity: number;
-    fold: number;
     shift: number;
   }[] = [];
-  function card(scene: Scene, layer: string, opacity = 1, fold = 0, shift = 0) {
-    if (opacity > 0 && fold < 1)
-      cards.push({ scene, layer, opacity, fold, shift });
+  function card(scene: Scene, layer: string, opacity = 1, shift = 0) {
+    if (opacity > 0 && Math.abs(shift) < 1)
+      cards.push({ scene, layer, opacity, shift });
   }
+  const memories = u > 0 ? a.memories : [];
   const progress = a.slots.map(({ s, p }, i) => {
     const dest = next?.slots[i]?.s;
-    const t = dest === s ? 0 : u * (a.merge ? 4000 : 2400);
-    const fade = (at: number, len: number) => ease((t - at) / len);
-    card(s, "0", 1 - fade(650, 250));
-    for (let k = 1; k <= 3; k++)
-      card(s, String(k), 1, fade(400 - k * 100, 500));
-    card(s, "4", 1 - fade(800, 150));
+    const v = dest === s ? 0 : u;
+    const dir = i ? -1 : 1;
+    const collecting = memories.includes(s);
+    // Each plane travels intact. The opposite lane mirrors the camera.
+    for (let k = 0; k < 4; k++) {
+      const delay = (3 - k) * 0.035;
+      const drift = ease((v - delay) / (a.merge ? 0.48 : 0.76));
+      if (!collecting) card(s, String(k), 1, -dir * drift);
+      if (dest && v > 0) {
+        const enter = a.merge
+          ? ease((v - 0.45 - delay) / 0.44)
+          : collecting
+            ? ease((v - 0.28 - delay) / 0.53)
+            : drift;
+        card(dest, String(k), 1, dir * (1 - enter));
+      }
+    }
+    // Give the framed portrait room to clear the centre before the walking pose appears.
+    const walk = ease((v - (collecting ? 0.63 : 0.12)) / 0.1);
+    const arrive = ease(
+      (v - (a.merge ? 0.58 : collecting ? 0.82 : 0.75)) / 0.13,
+    );
+    if (!collecting) card(s, "4", 1 - walk);
     card(
       s,
       "4-1",
-      fade(800, 150) * (1 - fade(a.merge ? 2200 : 1250, a.merge ? 400 : 150)),
-      0,
-      (i ? -1 : 1) * fade(950, a.merge ? 1050 : 300) * (a.merge ? 0.36 : 0.045),
+      walk * (1 - arrive),
+      dir *
+        (a.merge
+          ? 0.36 * ease((v - 0.2) / 0.35)
+          : 0.055 * ease(collecting ? (v - 0.63) / 0.19 : (v - 0.2) / 0.47)),
     );
-    if (dest && (!a.merge || !i)) {
-      const offset = a.merge ? 1250 : 0;
-      card(dest, "0", fade(a.merge ? 2500 : 1400, a.merge ? 500 : 250));
-      for (let k = 1; k <= 3; k++) {
-        const v = (t - offset - 1450 - 100 * k) / (a.merge ? 800 : 500);
-        card(
-          dest,
-          String(k),
-          1,
-          1 - ease(v) - 0.035 * Math.sin(Math.PI * ease((v - 1) * 4)),
-        );
-      }
-      card(dest, "4", fade(a.merge ? 2200 : 1250, a.merge ? 400 : 150));
-    }
+    if (dest) card(dest, "4", arrive);
     return (
       p +
       ((a.merge ? 1 : (next?.slots[i]?.p ?? p)) - p) *
@@ -194,6 +211,8 @@ export function evaluate(b: Beat[], time: number) {
     nextSlots: next?.slots ?? [],
     u,
     cards,
+    memories,
+    pendingMemories: a.memories,
     progress,
     merge: a.merge ? u : 0,
     joint: a.slots.length === 1,

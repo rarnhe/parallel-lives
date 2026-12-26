@@ -1,3 +1,4 @@
+import { snapshot, type Photo } from "./keepsake.ts";
 import { albumFrame, placement, pop } from "../domain/album.ts";
 import { ease, type Caption, type Frame } from "../domain/story.ts";
 import { loadImage } from "./images.ts";
@@ -127,11 +128,15 @@ function letter(notes: Caption[], base: HTMLCanvasElement) {
 }
 
 // Bake the mat and soft shadow when decoding, never in the animation loop.
-async function print(path: string, index: number, density: number) {
-  const img = await loadImage(path);
-  const fit = Math.min(528 / img.naturalWidth, 448 / img.naturalHeight);
-  const w = img.naturalWidth * fit,
-    h = img.naturalHeight * fit;
+async function print(source: Photo, index: number, density: number) {
+  const path = typeof source === "string" ? source : source.id;
+  const img =
+    typeof source === "string"
+      ? await loadImage(source)
+      : await snapshot(source, Math.ceil(528 * density));
+  const fit = Math.min(528 / img.width, 448 / img.height);
+  const w = img.width * fit,
+    h = img.height * fit;
   const paper = sheet(
     Math.ceil((w + 72) * density),
     Math.ceil((h + 90) * density),
@@ -146,11 +151,11 @@ async function print(path: string, index: number, density: number) {
   d.shadowColor = "transparent";
   d.imageSmoothingQuality = "high";
   d.drawImage(img, 36, 32, w, h);
-  img.removeAttribute("src");
+  if (img instanceof HTMLImageElement) img.removeAttribute("src");
   return { paper, w: w + 72, h: h + 90, ...placement(path, index) };
 }
 
-function prints(photos: string[], density: number) {
+function prints(photos: Photo[], density: number) {
   const cache = new Map<number, ReturnType<typeof print>>();
   function get(i: number) {
     let item = cache.get(i);
@@ -189,7 +194,7 @@ function prints(photos: string[], density: number) {
   };
 }
 
-export function desk(photos: string[], width: number) {
+export function desk(photos: Photo[], width: number) {
   const load = prints(photos, Math.min(3, Math.max(1, width / 1120)));
   let base: HTMLCanvasElement | undefined;
   let write: ReturnType<typeof letter> | undefined;
