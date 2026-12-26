@@ -1,3 +1,4 @@
+import { motion, stressAlbum } from "./album.mjs";
 import { execFileSync } from "node:child_process";
 import {
   readFileSync,
@@ -25,6 +26,8 @@ function pass(text) {
 }
 let browser;
 try {
+  motion();
+  pass("Photo tree continuous travel, bounded tilt, pop and rebound");
   const dirs = readdirSync("assets").filter((x) => identify(x));
   const beats = timeline(dirs.map(identify));
   assert.equal(dirs.length, 47);
@@ -150,7 +153,7 @@ try {
     215800,
     219000,
     229000,
-    239900,
+    230900,
   ];
   async function frame(t) {
     return page.evaluate(async (t) => {
@@ -208,6 +211,33 @@ try {
     pass("FFmpeg H.264 30 frames 960px");
   }
 
+  pass(await stressAlbum(page, html));
+  if (process.platform === "linux") {
+    const start = await page.evaluate(() => movie.beats.at(-1).start);
+    await encode(
+      page,
+      "dist/visual/photo-tree.mp4",
+      30,
+      Array.from({ length: 150 }, (_, i) => start + (i * 1000) / 30),
+    );
+    const frames = execFileSync(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=nb_frames",
+        "-of",
+        "csv=p=0",
+        "dist/visual/photo-tree.mp4",
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(frames.trim(), "150");
+    pass("Photo tree stress preview / H.264 / 150 frames at 30 fps");
+  }
   report += "\n**PASS**\n";
 } catch (e) {
   report += "\n**FAIL**\n\n" + e.stack;

@@ -1,12 +1,18 @@
 export const url = (path: string) =>
   "assets/" + path.split("/").map(encodeURIComponent).join("/");
-async function picture(path: string, max: number) {
+export async function loadImage(path: string) {
   const img = new Image();
+  img.decoding = "async";
   await new Promise<void>((ok, fail) => {
     img.onload = () => ok();
     img.onerror = () => fail(Error("无法读取 " + path));
     img.src = url(path);
   });
+  await img.decode();
+  return img;
+}
+async function picture(path: string, max: number) {
+  const img = await loadImage(path);
   const scale = Math.min(
     1,
     max / Math.max(img.naturalWidth, img.naturalHeight),

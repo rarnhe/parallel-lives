@@ -15,7 +15,7 @@ export function theatre(
   const output = canvas.getContext("2d")!;
   output.scale(width / 1920, width / 1920);
   const pictures = new Pictures(width),
-    drawDesk = desk(photos);
+    drawDesk = desk(photos, width);
   const gl = local
     ? null
     : new T.WebGLRenderer({
@@ -286,11 +286,13 @@ export function theatre(
     }
     status(f);
     if (f.landing) {
-      const photo = document.createElement("canvas");
-      photo.width = width;
-      photo.height = canvas.height;
+      if (!cover) {
+        cover = document.createElement("canvas");
+        cover.width = width;
+        cover.height = canvas.height;
+      }
+      const photo = cover;
       photo.getContext("2d")!.drawImage(canvas, 0, 0);
-      cover = photo;
       await drawDesk(output, f);
       const v = ease((4000 + f.deskMs) / 3800);
       output.save();

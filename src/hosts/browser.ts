@@ -1,3 +1,4 @@
+import { albumDuration } from "../domain/album.ts";
 import { player } from "../application/player.ts";
 import { theatre } from "../adapters/theatre.ts";
 import { evaluate, identify, timeline } from "../domain/story.ts";
@@ -21,9 +22,9 @@ async function boot() {
         const s = identify(id)!,
           captions = story.captions[id];
         if (s.chapter === 5)
-          s.holdMs = Math.max(
-            2800 * story.photos.length,
-            5000 + captions.map((r: any) => r.text).join("").length * 220,
+          s.holdMs = albumDuration(
+            story.photos.length,
+            Array.from(captions.map((r: any) => r.text).join("")).length,
           );
         return { ...s, captions };
       }),
